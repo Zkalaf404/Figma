@@ -1,3 +1,26 @@
+import { requireSession, signOut } from "/auth.js";
+import { getSupabaseClient } from "/supabaseClient.js";
+
+let session;
+try {
+  session = await requireSession();
+} catch (err) {
+  // Supabase isn't configured yet (see SUPABASE_SETUP.md) — show that clearly
+  // instead of silently leaving the extractor form's handlers unregistered.
+  document.querySelector("main.card").innerHTML =
+    '<header><h1>Configuration needed</h1><p class="subtitle"></p></header>';
+  document.querySelector(".subtitle").textContent = err.message || "Supabase is not configured.";
+  throw err;
+}
+if (!session) {
+  // requireSession() is already redirecting to /signin.html; stop here so
+  // the rest of this module doesn't wire up a page that's about to navigate away.
+  throw new Error("Redirecting to sign-in.");
+}
+
+document.getElementById("user-email").textContent = session.user.email || session.user.id;
+document.getElementById("signout-btn").addEventListener("click", signOut);
+
 const form = document.getElementById("extract-form");
 const submitBtn = document.getElementById("submit-btn");
 const btnLabel = submitBtn.querySelector(".btn-label");
@@ -11,6 +34,7 @@ const resultSize = document.getElementById("result-size");
 const downloadBtn = document.getElementById("download-btn");
 
 let lastLayers = null;
+let lastUrl = null;
 
 function countNodes(nodes) {
   if (!Array.isArray(nodes)) return 0;
@@ -30,6 +54,20 @@ function setLoading(isLoading) {
   btnLabel.textContent = isLoading ? "Extracting..." : "Extract layers";
 }
 
+// Best-effort usage log — a failure here must never block the user from
+// seeing their extraction result, so errors are swallowed (and logged).
+async function logExtraction(url, nodeCount) {
+  if (!session) return;
+  try {
+    const supabase = getSupabaseClient();
+    await supabase
+      .from("extractions")
+      .insert({ user_id: session.user.id, url, node_count: nodeCount });
+  } catch (err) {
+    console.warn("Could not log extraction to Supabase:", err);
+  }
+}
+
 function showResult({ success, layers, error }) {
   resultSection.hidden = false;
   resultSuccess.hidden = !success;
@@ -38,8 +76,10 @@ function showResult({ success, layers, error }) {
   if (success) {
     lastLayers = layers;
     const json = JSON.stringify(layers, null, 2);
-    resultCount.textContent = `${countNodes(layers)}`;
+    const nodeCount = countNodes(layers);
+    resultCount.textContent = `${nodeCount}`;
     resultSize.textContent = `${(json.length / 1024).toFixed(1)} KB`;
+    logExtraction(lastUrl, nodeCount);
   } else {
     resultError.textContent = error || "Something went wrong.";
   }
@@ -57,6 +97,7 @@ form.addEventListener("submit", async (e) => {
     wait: Number(document.getElementById("wait").value) || 0,
     selector: document.getElementById("selector").value.trim() || "body",
   };
+  lastUrl = payload.url;
 
   const cookiesRaw = document.getElementById("cookies").value.trim();
   if (cookiesRaw) {

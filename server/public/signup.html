@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create an account — HTML → Figma</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="card auth-card">
+      <header>
+        <h1>Create your account</h1>
+        <p class="subtitle">Free, self-hosted. Sign up to save your extractions.</p>
+      </header>
+
+      <div class="oauth-buttons">
+        <button id="google-btn" type="button" class="oauth-btn oauth-google">
+          <span class="oauth-icon" aria-hidden="true">G</span> Continue with Google
+        </button>
+        <button id="facebook-btn" type="button" class="oauth-btn oauth-facebook">
+          <span class="oauth-icon" aria-hidden="true">f</span> Continue with Facebook
+        </button>
+      </div>
+
+      <div class="divider"><span>or</span></div>
+
+      <form id="signup-form">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required autofocus />
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required minlength="6" />
+        <p class="field-hint">At least 6 characters.</p>
+
+        <button id="submit-btn" type="submit">
+          <span class="btn-label">Create account</span>
+          <span class="spinner" hidden></span>
+        </button>
+      </form>
+
+      <div id="auth-error" class="auth-error" hidden></div>
+      <div id="auth-success" class="auth-success" hidden></div>
+
+      <p class="auth-switch">Already have an account? <a href="/signin.html">Sign in</a></p>
+    </main>
+
+    <script src="/env.js"></script>
+    <script type="module" src="/signup.js"></script>
+  </body>
+</html>

@@ -6,3 +6,4 @@ layers.json
 .vercel/
 .vercel
 .claude/
+.env
