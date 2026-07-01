@@ -1,5 +1,7 @@
 node_modules/
-dist/
+lib/injectSource.generated.js
 figma-plugin/code.js
 layers.json
 *.log
+.vercel/
+.vercel

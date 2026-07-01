@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 // Minimal local web UI for extract.js. No framework, no external deps beyond
-// what the project already has — just http + child_process + fs, since this
-// only ever needs to run on localhost for one user.
+// what the project already has — just http + fs, since this only ever needs
+// to run on localhost for one user. Shares its extraction logic with the CLI
+// and the Vercel serverless function via lib/extractLayers.js.
 const http = require("http");
 const path = require("path");
 const fs = require("fs");
-const os = require("os");
-const crypto = require("crypto");
-const { spawn } = require("child_process");
+const { chromium } = require("playwright");
+const { extractLayers, isAllowedUrl } = require("../lib/extractLayers");
 
-const ROOT = path.join(__dirname, "..");
 const PUBLIC_DIR = path.join(__dirname, "public");
-const EXTRACT_SCRIPT = path.join(ROOT, "extract.js");
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4757;
 
 const MIME = {
@@ -59,71 +57,40 @@ function readJsonBody(req) {
   });
 }
 
-function isAllowedUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return ["http:", "https:", "file:"].includes(parsed.protocol);
-  } catch {
-    return false;
-  }
-}
-
-function runExtract({ url, width, height, wait, selector, useFrames }) {
-  const outPath = path.join(os.tmpdir(), `layers-${crypto.randomUUID()}.json`);
-  const args = [
-    EXTRACT_SCRIPT,
-    url,
-    "--out",
-    outPath,
-    "--width",
-    String(width || 1440),
-    "--height",
-    String(height || 900),
-    "--wait",
-    String(wait ?? 500),
-    "--selector",
-    selector || "body",
-  ];
-  if (useFrames === false) args.push("--no-frames");
-
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, { cwd: ROOT });
-    let log = "";
-    child.stdout.on("data", (d) => (log += d.toString()));
-    child.stderr.on("data", (d) => (log += d.toString()));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error(log || `extract.js exited with code ${code}`));
-        return;
-      }
-      fs.readFile(outPath, "utf8", (err, data) => {
-        fs.unlink(outPath, () => {});
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve({ log, layers: JSON.parse(data) });
-      });
-    });
-  });
-}
-
 const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && req.url === "/api/extract") {
+    let body;
     try {
-      const body = await readJsonBody(req);
-      if (!body.url || !isAllowedUrl(body.url)) {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "Please provide a valid http(s):// or file:// URL." }));
-        return;
-      }
-      const result = await runExtract(body);
+      body = await readJsonBody(req);
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Invalid JSON body." }));
+      return;
+    }
+    if (!body.url || !isAllowedUrl(body.url)) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Please provide a valid http(s):// URL." }));
+      return;
+    }
+
+    let browser;
+    try {
+      browser = await chromium.launch();
+      const layers = await extractLayers(browser, {
+        url: body.url,
+        width: body.width || 1440,
+        height: body.height || 900,
+        wait: body.wait ?? 500,
+        selector: body.selector || "body",
+        useFrames: body.useFrames !== false,
+      });
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ success: true, layers: result.layers, log: result.log }));
+      res.end(JSON.stringify({ success: true, layers }));
     } catch (err) {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ success: false, error: err.message || String(err) }));
+    } finally {
+      if (browser) await browser.close();
     }
     return;
   }

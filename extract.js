@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const { extractLayers, isAllowedUrl } = require("./lib/extractLayers");
 
 function parseArgs(argv) {
   const [url, ...rest] = argv;
@@ -68,78 +69,28 @@ async function main() {
     console.error("Usage: node extract.js <url> [--out layers.json] [--width 1440] [--height 900] [--wait 500] [--selector body] [--no-frames] [--cookies cookies.json]");
     process.exit(1);
   }
-
-  const bundlePath = path.join(__dirname, "dist", "inject.bundle.js");
-  if (!fs.existsSync(bundlePath)) {
-    console.log("Inject bundle not found, building it first...");
-    require("./build-inject.js");
+  if (!isAllowedUrl(url, { allowFile: true })) {
+    console.error(`Invalid URL: ${url} (expected http://, https://, or file://)`);
+    process.exit(1);
   }
 
-  console.log(`Launching Chromium...`);
-  const browser = await chromium.launch();
-  const context = await browser.newContext({
-    viewport: { width: opts.width, height: opts.height },
-  });
-
+  let cookies = null;
   if (opts.cookies) {
-    const cookies = JSON.parse(fs.readFileSync(path.resolve(opts.cookies), "utf8"));
-    await context.addCookies(cookies);
+    cookies = JSON.parse(fs.readFileSync(path.resolve(opts.cookies), "utf8"));
     console.log(`Loaded ${cookies.length} cookie(s) from ${opts.cookies}`);
   }
 
-  const page = await context.newPage();
+  console.log("Launching Chromium...");
+  const browser = await chromium.launch();
 
   console.log(`Navigating to ${url} ...`);
-  await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
-
-  if (opts.wait > 0) {
-    await page.waitForTimeout(opts.wait);
-  }
-
-  console.log("Injecting html-to-figma...");
-  await page.addScriptTag({ path: bundlePath });
-
   console.log(`Running extraction on "${opts.selector}" (frames: ${opts.useFrames})...`);
-  const layers = await page.evaluate(
-    async ({ selector, useFrames }) => {
-      if (!window.__htmlToFigma) {
-        throw new Error("window.__htmlToFigma was not injected correctly");
-      }
-      const result = await window.__htmlToFigma(selector, useFrames);
-
-      // html-to-figma attaches a `ref` (live DOM Element/Node) to every layer
-      // for internal use. DOM nodes can't cross the Playwright evaluate()
-      // boundary (not JSON-serializable, and often circular), so strip them
-      // out here, inside the page, before the result is sent back to Node.
-      const seen = new WeakSet();
-      function strip(value) {
-        if (value && typeof value === "object") {
-          if (value instanceof Node) return undefined;
-          if (seen.has(value)) return undefined;
-          seen.add(value);
-          if (Array.isArray(value)) {
-            return value.map(strip).filter((v) => v !== undefined);
-          }
-          const out = {};
-          for (const key of Object.keys(value)) {
-            if (key === "ref") continue;
-            const strippedValue = strip(value[key]);
-            if (strippedValue !== undefined) out[key] = strippedValue;
-          }
-          return out;
-        }
-        return value;
-      }
-      return strip(result);
-    },
-    { selector: opts.selector, useFrames: opts.useFrames }
-  );
+  const layers = await extractLayers(browser, { ...opts, url, cookies });
+  await browser.close();
 
   const outPath = path.resolve(opts.out);
   fs.writeFileSync(outPath, JSON.stringify(layers, null, 2));
   console.log(`Saved ${Array.isArray(layers) ? layers.length : 1} top-level layer(s) to ${outPath}`);
-
-  await browser.close();
 }
 
 main().catch((err) => {

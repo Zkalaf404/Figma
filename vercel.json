@@ -1,0 +1,9 @@
+{
+  "buildCommand": "node build-inject.js",
+  "outputDirectory": "server/public",
+  "functions": {
+    "api/extract.js": {
+      "maxDuration": 60
+    }
+  }
+}

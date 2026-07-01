@@ -10,9 +10,6 @@ const resultCount = document.getElementById("result-count");
 const resultSize = document.getElementById("result-size");
 const downloadBtn = document.getElementById("download-btn");
 
-const logDetails = document.getElementById("log-details");
-const logEl = document.getElementById("log");
-
 let lastLayers = null;
 
 function countNodes(nodes) {
@@ -33,7 +30,7 @@ function setLoading(isLoading) {
   btnLabel.textContent = isLoading ? "Extracting..." : "Extract layers";
 }
 
-function showResult({ success, layers, error, log }) {
+function showResult({ success, layers, error }) {
   resultSection.hidden = false;
   resultSuccess.hidden = !success;
   resultError.hidden = success;
@@ -46,18 +43,12 @@ function showResult({ success, layers, error, log }) {
   } else {
     resultError.textContent = error || "Something went wrong.";
   }
-
-  if (log) {
-    logDetails.hidden = false;
-    logEl.textContent = log;
-  }
 }
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   setLoading(true);
   resultSection.hidden = true;
-  logDetails.hidden = true;
 
   const payload = {
     url: document.getElementById("url").value.trim(),
@@ -75,7 +66,7 @@ form.addEventListener("submit", async (e) => {
     });
     const data = await res.json();
     if (!res.ok || data.error) {
-      showResult({ success: false, error: data.error, log: data.log });
+      showResult({ success: false, error: data.error });
     } else {
       showResult(data);
     }
