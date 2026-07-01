@@ -12,6 +12,35 @@ const { extractLayers, isAllowedUrl } = require("../lib/extractLayers");
 const PUBLIC_DIR = path.join(__dirname, "public");
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4757;
 
+// Minimal .env loader (no dotenv dependency, to keep this zero-build-step).
+// Only used for Supabase config right now; existing process.env values win.
+function loadEnvFile() {
+  const envPath = path.join(__dirname, "..", ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (/^(["']).*\1$/.test(value)) value = value.slice(1, -1);
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+loadEnvFile();
+
+// Serves runtime config (Supabase URL/anon key) as a script the frontend
+// loads before supabaseClient.js, so these values never get hardcoded into
+// the static files or committed to git. See SUPABASE_SETUP.md.
+function serveEnvScript(res) {
+  const body =
+    `window.__SUPABASE_URL__ = ${JSON.stringify(process.env.SUPABASE_URL || "")};\n` +
+    `window.__SUPABASE_ANON_KEY__ = ${JSON.stringify(process.env.SUPABASE_ANON_KEY || "")};\n`;
+  res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+  res.end(body);
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -100,6 +129,10 @@ const server = http.createServer(async (req, res) => {
     } finally {
       if (browser) await browser.close();
     }
+    return;
+  }
+  if (req.method === "GET" && req.url === "/env.js") {
+    serveEnvScript(res);
     return;
   }
   if (req.method === "GET") {

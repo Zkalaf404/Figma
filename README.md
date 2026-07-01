@@ -24,6 +24,28 @@ Live demo UI: https://figma-inky-ten.vercel.app
 No SaaS backend rate-limits you — the CLI and local UI run 100% on your machine;
 the hosted UI runs on your own Vercel project.
 
+## Accounts & database (Supabase)
+
+The web UI (`server/public/`) is now a small product, not just a form:
+
+- `index.html` — public marketing homepage
+- `signin.html` / `signup.html` — email/password + Google/Facebook sign-in, via
+  [Supabase Auth](https://supabase.com/docs/guides/auth)
+- `dashboard.html` — the actual extractor UI (what used to be at `/`), gated behind sign-in
+
+Every account (however it signs up) is stored in Supabase's `auth.users` table,
+plus a `profiles` row created automatically via trigger. Each extraction run
+from the dashboard while signed in is logged to an `extractions` table
+(url, node count, timestamp). The CLI and the hosted Vercel API are unaffected
+— they don't require an account.
+
+**This requires your own free Supabase project** (auth + Postgres) — see
+[SUPABASE_SETUP.md](SUPABASE_SETUP.md) for the ~15 minute one-time setup
+(create project, run the SQL migration, wire up Google/Facebook OAuth apps).
+Until you do that, `signin.html`/`signup.html`/`dashboard.html` will show a
+"Supabase is not configured" error — the CLI, local web UI extraction, hosted
+API, and Figma plugin all work fine without it.
+
 ## Setup
 
 ```bash
@@ -90,9 +112,12 @@ npm run ui
 # open http://localhost:4757
 ```
 
-Paste a URL, click **Extract layers**, click **Download layers.json**. For pages
-behind a login, expand **Advanced options** and paste a JSON array of Playwright
-cookies into the **Cookies (JSON)** field.
+You'll land on the marketing homepage; **Sign in to start** (or **Get started**)
+takes you to sign-in/sign-up, then the extractor itself at `/dashboard.html`
+(see [Accounts & database](#accounts--database-supabase) — requires a one-time
+Supabase setup). Once signed in: paste a URL, click **Extract layers**, click
+**Download layers.json**. For pages behind a login, expand **Advanced options**
+and paste a JSON array of Playwright cookies into the **Cookies (JSON)** field.
 
 ### Option C — hosted web UI (Vercel)
 
@@ -170,9 +195,16 @@ html-to-figma-oss/
 ├── build-inject.js        # esbuild bundling step (run via postinstall)
 ├── scripts/postinstall.js
 ├── server/                # local web UI (Node http server + static frontend)
-│   ├── index.js
+│   ├── index.js           # static file server + /env.js (Supabase config) + /api/extract
 │   └── public/
+│       ├── index.html     # marketing homepage
+│       ├── signin.html, signup.html, auth.js  # Supabase email/OAuth sign-in
+│       ├── dashboard.html, dashboard.js       # the extractor UI, gated behind sign-in
+│       └── supabaseClient.js
+├── supabase/migrations/   # SQL: profiles + extractions tables, RLS, trigger
+├── SUPABASE_SETUP.md      # one-time Supabase + Google/Facebook OAuth setup
 ├── api/extract.js         # Vercel serverless function (same UI, hosted)
+├── api/env.js             # Vercel equivalent of server/index.js's /env.js route
 ├── test/                  # node:test unit tests + gated CLI integration test
 ├── vercel.json
 ├── package.json

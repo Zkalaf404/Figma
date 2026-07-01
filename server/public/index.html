@@ -3,87 +3,119 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HTML → Figma</title>
+    <title>HTML → Figma — Any webpage. Editable Figma layers.</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
-  <body>
-    <main class="card">
-      <header>
-        <h1>HTML <span class="arrow">&rarr;</span> Figma</h1>
-        <p class="subtitle">
-          Paste a live URL, get an editable Figma layer tree. Runs entirely on your machine.
-        </p>
-      </header>
+  <body class="marketing">
+    <nav class="site-nav">
+      <a href="/index.html" class="dashboard-logo">HTML <span class="arrow">&rarr;</span> Figma</a>
+      <div class="site-nav-links">
+        <a href="#how-it-works">How it works</a>
+        <a href="#surfaces">Surfaces</a>
+        <a href="#features">Features</a>
+      </div>
+      <a href="/signin.html" class="nav-signin-btn">Sign in</a>
+    </nav>
 
-      <form id="extract-form">
-        <label for="url">Page URL</label>
-        <input
-          id="url"
-          name="url"
-          type="text"
-          placeholder="https://example.com"
-          required
-          autofocus
-        />
+    <header class="hero">
+      <p class="hero-tag">Self-hosted &middot; MIT licensed &middot; No quotas</p>
+      <h1>Any webpage.<br />Editable Figma layers.</h1>
+      <p class="hero-sub">
+        Real Chromium reads real computed styles — not guessed CSS. Extract
+        <code>layers.json</code>, rebuild as native Figma nodes.
+      </p>
+      <div class="hero-ctas">
+        <a href="/signup.html" class="btn-primary">Get started</a>
+        <a
+          href="https://github.com/Zkalaf404/Figma"
+          class="btn-secondary"
+          target="_blank"
+          rel="noopener"
+        >
+          View on GitHub
+        </a>
+      </div>
+    </header>
 
-        <details id="advanced">
-          <summary>Advanced options</summary>
-          <div class="grid">
-            <div>
-              <label for="width">Viewport width</label>
-              <input id="width" name="width" type="number" value="1440" min="200" />
-            </div>
-            <div>
-              <label for="height">Viewport height</label>
-              <input id="height" name="height" type="number" value="900" min="200" />
-            </div>
-            <div>
-              <label for="wait">Extra wait (ms)</label>
-              <input id="wait" name="wait" type="number" value="500" min="0" />
-            </div>
-            <div>
-              <label for="selector">Root selector</label>
-              <input id="selector" name="selector" type="text" value="body" />
-            </div>
-          </div>
-          <label for="cookies">Cookies (JSON array, for pages behind login)</label>
-          <textarea
-            id="cookies"
-            name="cookies"
-            rows="3"
-            placeholder='[{"name":"session","value":"...","domain":"example.com","path":"/"}]'
-          ></textarea>
-        </details>
-
-        <button id="submit-btn" type="submit">
-          <span class="btn-label">Extract layers</span>
-          <span class="spinner" hidden></span>
-        </button>
-      </form>
-
-      <section id="result" hidden>
-        <div id="result-success" hidden>
-          <p class="success-line">
-            <strong id="result-count"></strong> node(s) extracted &middot;
-            <span id="result-size"></span>
-          </p>
-          <button id="download-btn" type="button">Download layers.json</button>
-          <ol class="next-steps">
-            <li>Open <strong>Figma Desktop</strong></li>
-            <li>
-              <code>Plugins → Development → Import plugin from manifest…</code> → pick
-              <code>figma-plugin/manifest.json</code>
-            </li>
-            <li>
-              Run the plugin, drop the downloaded <code>layers.json</code> in, click
-              <em>Import into Figma</em>
-            </li>
-          </ol>
+    <section id="how-it-works" class="section">
+      <h2>How it works</h2>
+      <div class="step-grid">
+        <div class="step-card">
+          <span class="step-num">1</span>
+          <h3>Extract</h3>
+          <p>Playwright launches real Chromium and reads the page's actual computed styles.</p>
         </div>
-        <div id="result-error" hidden></div>
-      </section>
-    </main>
+        <div class="step-card">
+          <span class="step-num">2</span>
+          <h3>Import</h3>
+          <p>The Figma plugin converts <code>layers.json</code> into native Figma nodes.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">3</span>
+          <h3>Edit</h3>
+          <p>You get a fully editable Figma layer tree — frames, text, fills, auto-layout.</p>
+        </div>
+      </div>
+    </section>
 
-    <script src="/app.js"></script>
+    <section id="surfaces" class="section section-alt">
+      <h2>Surfaces</h2>
+      <div class="surface-grid">
+        <div class="surface-card">
+          <h3>CLI</h3>
+          <p><code>node extract.js &lt;url&gt;</code></p>
+          <p class="surface-desc">Scriptable, supports cookies for pages behind login.</p>
+        </div>
+        <div class="surface-card">
+          <h3>Local web UI</h3>
+          <p><code>localhost:4757</code></p>
+          <p class="surface-desc">
+            Paste a URL, download <code>layers.json</code>. Sign in to save history.
+          </p>
+        </div>
+        <div class="surface-card">
+          <h3>Hosted API</h3>
+          <p><code>your-project.vercel.app</code></p>
+          <p class="surface-desc">The same extractor, deployed on your own Vercel project.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <h2>What's inside</h2>
+      <div class="feature-grid">
+        <div class="feature-item">
+          <h3>SSRF protection</h3>
+          <p>The hosted API rejects requests to internal IPs and cloud metadata endpoints.</p>
+        </div>
+        <div class="feature-item">
+          <h3>Resilient plugin imports</h3>
+          <p>One malformed layer is skipped, not fatal — the rest of the tree still imports.</p>
+        </div>
+        <div class="feature-item">
+          <h3>Cookie support</h3>
+          <p>Extract pages behind a login from the CLI or the local web UI.</p>
+        </div>
+        <div class="feature-item">
+          <h3>Tested & CI'd</h3>
+          <p>Unit + integration tests and GitHub Actions run on every push.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>&copy; <span id="footer-year"></span> html-to-figma-oss &middot; MIT licensed</p>
+      <div class="footer-links">
+        <a href="https://github.com/Zkalaf404/Figma" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Zkalaf404/Figma/pulls" target="_blank" rel="noopener"
+          >Open PR</a
+        >
+        <a href="/signin.html" class="btn-primary btn-small">Sign in to start</a>
+      </div>
+    </footer>
+
+    <script>
+      document.getElementById("footer-year").textContent = new Date().getFullYear();
+    </script>
   </body>
 </html>
