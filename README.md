@@ -9,7 +9,7 @@ Live demo UI: https://figma-inky-ten.vercel.app
 
 1. **Extractor** (`lib/extractLayers.js`) opens the target URL in real Chromium,
    injects [`@builder.io/html-to-figma`](https://www.npmjs.com/package/@builder.io/html-to-figma)
-   into the page, and runs it *inside the browser context* so it reads real computed
+   into the page, and runs it _inside the browser context_ so it reads real computed
    styles (not guessed CSS). This core logic is shared by three front doors:
    - **CLI** (`extract.js`) — `node extract.js <url>` → writes `layers.json`
    - **Local web UI** (`server/`) — `npm run ui` → paste a URL, download `layers.json`
@@ -40,12 +40,12 @@ npx playwright install chromium
 npm run build-inject
 ```
 
-Build the Figma plugin (TypeScript -> JS):
+Build the Figma plugin (typecheck + bundle to a single `code.js`):
 
 ```bash
 cd figma-plugin
 npm install
-npm run build         # produces figma-plugin/code.js
+npm run build         # tsc --noEmit typecheck, then esbuild bundle -> code.js
 ```
 
 ## Usage
@@ -57,15 +57,15 @@ node extract.js https://example.com
 # -> layers.json
 ```
 
-| Flag | Default | Description |
-|---|---|---|
-| `--out <file>` | `layers.json` | Output path |
-| `--width <px>` | `1440` | Viewport width |
-| `--height <px>` | `900` | Viewport height |
-| `--wait <ms>` | `500` | Extra wait after load, for lazy-loaded content |
-| `--selector <css>` | `body` | Root element to capture |
-| `--no-frames` | off | Disable Figma auto-layout inference |
-| `--cookies <file>` | — | JSON file of Playwright cookies, for pages behind login |
+| Flag               | Default       | Description                                             |
+| ------------------ | ------------- | ------------------------------------------------------- |
+| `--out <file>`     | `layers.json` | Output path                                             |
+| `--width <px>`     | `1440`        | Viewport width                                          |
+| `--height <px>`    | `900`         | Viewport height                                         |
+| `--wait <ms>`      | `500`         | Extra wait after load, for lazy-loaded content          |
+| `--selector <css>` | `body`        | Root element to capture                                 |
+| `--no-frames`      | off           | Disable Figma auto-layout inference                     |
+| `--cookies <file>` | —             | JSON file of Playwright cookies, for pages behind login |
 
 Example, capturing a specific section of a logged-in page:
 
@@ -79,8 +79,9 @@ node extract.js https://app.internal.example.com/dashboard \
 `cookies.json` is a plain array of Playwright cookie objects
 (`[{ "name": "...", "value": "...", "domain": "...", "path": "/" }]`) — the easiest
 way to generate one is `await context.cookies()` from a logged-in Playwright session,
-or export cookies from your browser with any cookie-export extension. (CLI-only —
-the web UIs don't accept cookies yet.)
+or export cookies from your browser with any cookie-export extension. The **local web
+UI** accepts the same array pasted into its "Cookies (JSON)" field (see Option B); the
+hosted UI does not, since it runs on shared infrastructure.
 
 ### Option B — local web UI
 
@@ -89,7 +90,9 @@ npm run ui
 # open http://localhost:4757
 ```
 
-Paste a URL, click **Extract layers**, click **Download layers.json**.
+Paste a URL, click **Extract layers**, click **Download layers.json**. For pages
+behind a login, expand **Advanced options** and paste a JSON array of Playwright
+cookies into the **Cookies (JSON)** field.
 
 ### Option C — hosted web UI (Vercel)
 
@@ -116,6 +119,18 @@ runs for real once deployed to Vercel's (Linux) infrastructure. The CLI and
 `npm run ui` are unaffected (they use the full `playwright` package with a
 natively-installed local browser) and work the same on any OS.
 
+> **Security — read before exposing the hosted UI publicly.** The hosted function
+> makes your server fetch an arbitrary URL, so it must not be usable as an SSRF
+> proxy into your private network or a cloud metadata endpoint. `api/extract.js`
+> calls the URL guard with `blockPrivate: true`, which resolves the hostname and
+> rejects loopback / link-local / private ranges (`127.0.0.0/8`, `169.254.0.0/16`,
+> `10/8`, `172.16/12`, `192.168/16`, `::1`, `fc00::/7`, …). This is best-effort —
+> it does **not** defend against DNS rebinding (the browser re-resolves at
+> navigation), and the endpoint has **no authentication or rate limiting**. If you
+> deploy it publicly, put it behind your own auth/rate-limit (or keep it private).
+> The CLI and local UI intentionally skip this check so you can extract your own
+> `http://localhost` dev sites.
+
 ### Then — import into Figma (all three options)
 
 1. Open **Figma Desktop**.
@@ -126,7 +141,9 @@ natively-installed local browser) and work the same on any OS.
    then click **Import into Figma**.
 
 The plugin creates one root frame named "Imported from HTML" containing the full
-layer tree, selects it, and zooms the viewport to it.
+layer tree, selects it, and zooms the viewport to it. Progress is reported as it
+imports, and any single top-level layer that fails to build is skipped (and
+counted) rather than aborting the whole import.
 
 ## Notes / limitations
 
@@ -147,7 +164,7 @@ layer tree, selects it, and zooms the viewport to it.
 
 ```
 html-to-figma-oss/
-├── lib/extractLayers.js   # shared extraction core (CLI + both web UIs)
+├── lib/extractLayers.js   # shared extraction core + SSRF-aware URL guard
 ├── extract.js             # CLI: URL -> layers.json
 ├── inject-entry.js        # entry point bundled into lib/injectSource.generated.js
 ├── build-inject.js        # esbuild bundling step (run via postinstall)
@@ -156,15 +173,34 @@ html-to-figma-oss/
 │   ├── index.js
 │   └── public/
 ├── api/extract.js         # Vercel serverless function (same UI, hosted)
+├── test/                  # node:test unit tests + gated CLI integration test
 ├── vercel.json
 ├── package.json
 └── figma-plugin/
     ├── manifest.json
     ├── code.ts             # layers.json -> Figma nodes
+    ├── build.js            # esbuild bundle -> code.js (single-file for the sandbox)
+    ├── lib/fonts.js        # pure, unit-tested font helpers
     ├── ui.html             # drag & drop file picker
     ├── tsconfig.json
     └── package.json
 ```
+
+## Development
+
+```bash
+npm test              # unit tests + a gated CLI integration test (node:test)
+npm run format:check  # Prettier style check (also run in CI)
+npm run format        # apply Prettier
+```
+
+CI (`.github/workflows/ci.yml`) installs deps + Chromium, checks formatting, runs
+the tests, and typechecks/bundles the plugin on every push and PR. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full setup.
+
+## License
+
+[MIT](LICENSE).
 
 ## References
 

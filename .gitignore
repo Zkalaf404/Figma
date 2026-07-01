@@ -5,3 +5,4 @@ layers.json
 *.log
 .vercel/
 .vercel
+.claude/

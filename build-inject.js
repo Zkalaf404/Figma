@@ -21,4 +21,6 @@ const outPath = path.join(__dirname, "lib", "injectSource.generated.js");
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, `module.exports = ${JSON.stringify(code)};\n`);
 
-console.log(`Built ${path.relative(__dirname, outPath)} (${(code.length / 1024).toFixed(1)} KB, defines window.__htmlToFigma)`);
+console.log(
+  `Built ${path.relative(__dirname, outPath)} (${(code.length / 1024).toFixed(1)} KB, defines window.__htmlToFigma)`
+);

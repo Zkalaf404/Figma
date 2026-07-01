@@ -18,8 +18,19 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
 const { extractLayers, isAllowedUrl } = require("./lib/extractLayers");
+
+const USAGE =
+  "Usage: node extract.js <url> [--out layers.json] [--width 1440] [--height 900] [--wait 500] [--selector body] [--no-frames] [--cookies cookies.json]";
+
+function parseIntOrExit(value, flag) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n)) {
+    console.error(`Invalid value for ${flag}: ${JSON.stringify(value)} (expected an integer)`);
+    process.exit(1);
+  }
+  return n;
+}
 
 function parseArgs(argv) {
   const [url, ...rest] = argv;
@@ -39,13 +50,13 @@ function parseArgs(argv) {
         opts.out = rest[++i];
         break;
       case "--width":
-        opts.width = parseInt(rest[++i], 10);
+        opts.width = parseIntOrExit(rest[++i], "--width");
         break;
       case "--height":
-        opts.height = parseInt(rest[++i], 10);
+        opts.height = parseIntOrExit(rest[++i], "--height");
         break;
       case "--wait":
-        opts.wait = parseInt(rest[++i], 10);
+        opts.wait = parseIntOrExit(rest[++i], "--wait");
         break;
       case "--selector":
         opts.selector = rest[++i];
@@ -56,6 +67,11 @@ function parseArgs(argv) {
       case "--cookies":
         opts.cookies = rest[++i];
         break;
+      case "--help":
+      case "-h":
+        console.log(USAGE);
+        process.exit(0);
+        break;
       default:
         console.warn(`Unknown option ignored: ${arg}`);
     }
@@ -64,23 +80,40 @@ function parseArgs(argv) {
 }
 
 async function main() {
-  const { url, opts } = parseArgs(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  if (rawArgs.includes("--help") || rawArgs.includes("-h")) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  const { url, opts } = parseArgs(rawArgs);
   if (!url) {
-    console.error("Usage: node extract.js <url> [--out layers.json] [--width 1440] [--height 900] [--wait 500] [--selector body] [--no-frames] [--cookies cookies.json]");
+    console.error(USAGE);
     process.exit(1);
   }
-  if (!isAllowedUrl(url, { allowFile: true })) {
+  if (!(await isAllowedUrl(url, { allowFile: true }))) {
     console.error(`Invalid URL: ${url} (expected http://, https://, or file://)`);
     process.exit(1);
   }
 
   let cookies = null;
   if (opts.cookies) {
-    cookies = JSON.parse(fs.readFileSync(path.resolve(opts.cookies), "utf8"));
+    try {
+      cookies = JSON.parse(fs.readFileSync(path.resolve(opts.cookies), "utf8"));
+    } catch (err) {
+      console.error(`Could not read cookies file ${opts.cookies}: ${err.message}`);
+      process.exit(1);
+    }
+    if (!Array.isArray(cookies)) {
+      console.error(
+        `Cookies file ${opts.cookies} must contain a JSON array of Playwright cookie objects.`
+      );
+      process.exit(1);
+    }
     console.log(`Loaded ${cookies.length} cookie(s) from ${opts.cookies}`);
   }
 
   console.log("Launching Chromium...");
+  const { chromium } = require("playwright");
   const browser = await chromium.launch();
 
   console.log(`Navigating to ${url} ...`);
@@ -90,10 +123,16 @@ async function main() {
 
   const outPath = path.resolve(opts.out);
   fs.writeFileSync(outPath, JSON.stringify(layers, null, 2));
-  console.log(`Saved ${Array.isArray(layers) ? layers.length : 1} top-level layer(s) to ${outPath}`);
+  console.log(
+    `Saved ${Array.isArray(layers) ? layers.length : 1} top-level layer(s) to ${outPath}`
+  );
 }
 
-main().catch((err) => {
-  console.error("Extraction failed:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error("Extraction failed:", err);
+    process.exit(1);
+  });
+}
+
+module.exports = { parseArgs, parseIntOrExit };

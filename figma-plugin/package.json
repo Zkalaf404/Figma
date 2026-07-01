@@ -4,11 +4,13 @@
   "private": true,
   "description": "Figma development plugin that imports layers.json (produced by ../extract.js) as native, editable Figma nodes.",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "watch": "tsc -p tsconfig.json --watch"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "npm run typecheck && node build.js",
+    "watch": "node build.js --watch"
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.90.0",
+    "esbuild": "^0.23.0",
     "typescript": "^5.5.0"
   }
 }
