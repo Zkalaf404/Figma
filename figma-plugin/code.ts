@@ -4,6 +4,8 @@
 // file is just: create the right node kind, then copy matching properties
 // straight across.
 
+import { DEFAULT_FONT, resolveFontName } from "./lib/fonts";
+
 figma.showUI(__html__, { width: 360, height: 460 });
 
 interface RawFill {
@@ -62,55 +64,27 @@ interface RawNode {
   svg?: string;
 }
 
-// CSS generic font-family keywords -> a concrete font that ships with Figma.
-const GENERIC_FONT_FALLBACKS: Record<string, string> = {
-  serif: "Times New Roman",
-  "sans-serif": "Inter",
-  monospace: "Roboto Mono",
-  cursive: "Inter",
-  fantasy: "Inter",
-  "system-ui": "Inter",
-  "-apple-system": "Inter",
-  "ui-sans-serif": "Inter",
-  "ui-serif": "Times New Roman",
-  "ui-monospace": "Roboto Mono",
-  emoji: "Inter",
-};
-
-function pickFontFamily(stack: string): string {
-  const candidates = stack.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
-  for (const candidate of candidates) {
-    const lower = candidate.toLowerCase();
-    if (!GENERIC_FONT_FALLBACKS[lower]) return candidate;
-  }
-  const firstGeneric = candidates[0]?.toLowerCase();
-  return GENERIC_FONT_FALLBACKS[firstGeneric] || DEFAULT_FONT.family;
-}
-
-function pickFontStyle(raw: RawNode): string {
-  const bold = (raw.fontWeight || 400) >= 600;
-  if (bold && raw.italic) return "Bold Italic";
-  if (bold) return "Bold";
-  if (raw.italic) return "Italic";
-  return "Regular";
-}
-
-function resolveFontName(raw: RawNode): FontName {
-  if (raw.fontName?.family) {
-    return { family: raw.fontName.family, style: raw.fontName.style || "Regular" };
-  }
-  if (raw.fontFamily) {
-    return { family: pickFontFamily(raw.fontFamily), style: pickFontStyle(raw) };
-  }
-  return DEFAULT_FONT;
-}
-
-const DEFAULT_FONT: FontName = { family: "Inter", style: "Regular" };
 const loadedFonts = new Set<string>();
 const imageCache = new Map<string, string>(); // url -> imageHash
 
 function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
+}
+
+// A Figma gradientTransform is a 2x3 affine matrix ([[a,b,c],[d,e,f]]) and
+// gradientStops is a non-empty array of { position, color }. html-to-figma
+// occasionally emits partial/garbage values that throw at assignment time.
+function isValidGradient(fill: RawFill): boolean {
+  const stops = fill.gradientStops;
+  const t = fill.gradientTransform as unknown as number[][] | undefined;
+  if (!Array.isArray(stops) || stops.length === 0) return false;
+  if (!Array.isArray(t) || t.length !== 2) return false;
+  return t.every(
+    (row) =>
+      Array.isArray(row) &&
+      row.length === 3 &&
+      row.every((n) => typeof n === "number" && isFinite(n))
+  );
 }
 
 async function ensureFont(requested: FontName): Promise<FontName> {
@@ -168,14 +142,17 @@ async function resolveFills(fills?: RawFill[]): Promise<Paint[]> {
         opacity: fill.opacity != null ? clamp01(fill.opacity) : 1,
       } as SolidPaint);
     } else if (
-      (fill.type === "GRADIENT_LINEAR" ||
-        fill.type === "GRADIENT_RADIAL" ||
-        fill.type === "GRADIENT_ANGULAR" ||
-        fill.type === "GRADIENT_DIAMOND") &&
-      fill.gradientStops &&
-      fill.gradientTransform
+      fill.type === "GRADIENT_LINEAR" ||
+      fill.type === "GRADIENT_RADIAL" ||
+      fill.type === "GRADIENT_ANGULAR" ||
+      fill.type === "GRADIENT_DIAMOND"
     ) {
-      out.push(fill as unknown as GradientPaint);
+      // Gradients come straight from html-to-figma shaped like Figma's own
+      // GradientPaint. Validate the two required fields before casting, since a
+      // malformed transform/stops array throws when assigned to node.fills.
+      if (isValidGradient(fill)) {
+        out.push(fill as unknown as GradientPaint);
+      }
     }
   }
   return out;
@@ -234,7 +211,8 @@ async function buildText(raw: RawNode): Promise<TextNode> {
   if (raw.lineHeight) text.lineHeight = raw.lineHeight;
   if (raw.textDecoration) text.textDecoration = raw.textDecoration;
 
-  const fills = raw.fills && raw.fills.length ? raw.fills : [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];
+  const fills =
+    raw.fills && raw.fills.length ? raw.fills : [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];
   text.fills = await resolveFills(fills);
 
   if (raw.width && raw.height) {
@@ -246,7 +224,9 @@ async function buildText(raw: RawNode): Promise<TextNode> {
 
 function buildSvg(raw: RawNode): SceneNode {
   try {
-    const node = figma.createNodeFromSvg(raw.svg || "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>");
+    const node = figma.createNodeFromSvg(
+      raw.svg || '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    );
     if (raw.width && raw.height) {
       node.resize(Math.max(1, raw.width), Math.max(1, raw.height));
     }
@@ -332,28 +312,40 @@ async function importLayers(json: string) {
   let maxW = 1;
   let maxH = 1;
   let built = 0;
+  let skipped = 0;
 
-  for (const layer of layers) {
-    const node = await convert(layer);
-    if (node) {
-      root.appendChild(node);
-      built++;
-      maxW = Math.max(maxW, (layer.x || 0) + (layer.width || 0));
-      maxH = Math.max(maxH, (layer.y || 0) + (layer.height || 0));
+  const total = layers.length;
+  for (let i = 0; i < total; i++) {
+    const layer = layers[i];
+    // One malformed top-level layer must not abort the whole import.
+    try {
+      const node = await convert(layer);
+      if (node) {
+        root.appendChild(node);
+        built++;
+        maxW = Math.max(maxW, (layer.x || 0) + (layer.width || 0));
+        maxH = Math.max(maxH, (layer.y || 0) + (layer.height || 0));
+      } else {
+        skipped++;
+      }
+    } catch (err) {
+      skipped++;
+      console.warn("Skipped a top-level layer that failed to import:", err);
     }
+    figma.ui.postMessage({ type: "import-progress", done: i + 1, total });
   }
   root.resize(maxW, maxH);
 
   figma.currentPage.selection = [root];
   figma.viewport.scrollAndZoomIntoView([root]);
-  return built;
+  return { built, skipped };
 }
 
 figma.ui.onmessage = async (msg: { type: string; json?: string }) => {
   if (msg.type === "import-json" && msg.json) {
     try {
-      const count = await importLayers(msg.json);
-      figma.ui.postMessage({ type: "import-complete", count });
+      const { built, skipped } = await importLayers(msg.json);
+      figma.ui.postMessage({ type: "import-complete", count: built, skipped });
     } catch (err) {
       figma.ui.postMessage({
         type: "import-error",

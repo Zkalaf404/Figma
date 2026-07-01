@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Root install runs postinstall (build-inject + playwright chromium download).
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Ensure Chromium + system deps
+        run: npx playwright install --with-deps chromium
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Figma plugin (typecheck + bundle)
+        run: |
+          cd figma-plugin
+          npm ci
+          npm run build

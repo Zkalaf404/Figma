@@ -67,9 +67,16 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ error: "Invalid JSON body." }));
       return;
     }
-    if (!body.url || !isAllowedUrl(body.url)) {
+    if (!body.url || !(await isAllowedUrl(body.url))) {
       res.writeHead(400, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Please provide a valid http(s):// URL." }));
+      return;
+    }
+    if (body.cookies != null && !Array.isArray(body.cookies)) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({ error: "cookies must be a JSON array of Playwright cookie objects." })
+      );
       return;
     }
 
@@ -83,6 +90,7 @@ const server = http.createServer(async (req, res) => {
         wait: body.wait ?? 500,
         selector: body.selector || "body",
         useFrames: body.useFrames !== false,
+        cookies: Array.isArray(body.cookies) ? body.cookies : null,
       });
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ success: true, layers }));

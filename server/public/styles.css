@@ -12,7 +12,9 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -32,7 +34,9 @@ body {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 28px 28px 24px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 8px 24px rgba(0, 0, 0, 0.05);
 }
 
 h1 {
@@ -41,7 +45,9 @@ h1 {
   font-weight: 700;
 }
 
-h1 .arrow { color: var(--accent); }
+h1 .arrow {
+  color: var(--accent);
+}
 
 .subtitle {
   margin: 0 0 22px;
@@ -50,7 +56,11 @@ h1 .arrow { color: var(--accent); }
   line-height: 1.5;
 }
 
-form { display: flex; flex-direction: column; gap: 6px; }
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 label {
   font-size: 12px;
@@ -60,7 +70,8 @@ label {
 }
 
 input[type="text"],
-input[type="number"] {
+input[type="number"],
+textarea {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -70,8 +81,15 @@ input[type="number"] {
   transition: border-color 0.15s ease;
 }
 
+textarea {
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
 input[type="text"]:focus,
-input[type="number"]:focus {
+input[type="number"]:focus,
+textarea:focus {
   outline: none;
   border-color: var(--accent);
 }
@@ -90,13 +108,17 @@ details summary {
   list-style: none;
 }
 
-details summary::-webkit-details-marker { display: none; }
+details summary::-webkit-details-marker {
+  display: none;
+}
 details summary::before {
   content: "▸ ";
   display: inline-block;
   transition: transform 0.15s ease;
 }
-details[open] summary::before { transform: rotate(90deg); }
+details[open] summary::before {
+  transform: rotate(90deg);
+}
 
 .grid {
   display: grid;
@@ -112,7 +134,9 @@ button {
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.15s ease, opacity 0.15s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease;
 }
 
 #submit-btn {
@@ -126,8 +150,13 @@ button {
   gap: 8px;
 }
 
-#submit-btn:hover { background: var(--accent-dark); }
-#submit-btn:disabled { opacity: 0.65; cursor: default; }
+#submit-btn:hover {
+  background: var(--accent-dark);
+}
+#submit-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
 
 .spinner {
   width: 14px;
@@ -139,10 +168,14 @@ button {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-#result { margin-top: 20px; }
+#result {
+  margin-top: 20px;
+}
 
 #result-success {
   background: var(--success-bg);
@@ -162,7 +195,9 @@ button {
   padding: 9px 14px;
   width: 100%;
 }
-#download-btn:hover { background: #333; }
+#download-btn:hover {
+  background: #333;
+}
 
 .next-steps {
   margin: 12px 0 0;
@@ -188,4 +223,3 @@ button {
   font-size: 13px;
   white-space: pre-wrap;
 }
-

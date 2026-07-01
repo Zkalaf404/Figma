@@ -58,6 +58,19 @@ form.addEventListener("submit", async (e) => {
     selector: document.getElementById("selector").value.trim() || "body",
   };
 
+  const cookiesRaw = document.getElementById("cookies").value.trim();
+  if (cookiesRaw) {
+    try {
+      const parsed = JSON.parse(cookiesRaw);
+      if (!Array.isArray(parsed)) throw new Error("Cookies must be a JSON array.");
+      payload.cookies = parsed;
+    } catch (err) {
+      showResult({ success: false, error: "Invalid cookies JSON: " + err.message });
+      setLoading(false);
+      return;
+    }
+  }
+
   try {
     const res = await fetch("/api/extract", {
       method: "POST",
