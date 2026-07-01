@@ -1,0 +1,14 @@
+{
+  "name": "html-to-figma-plugin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Figma development plugin that imports layers.json (produced by ../extract.js) as native, editable Figma nodes.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.90.0",
+    "typescript": "^5.5.0"
+  }
+}

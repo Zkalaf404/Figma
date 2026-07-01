@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HTML → Figma</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="card">
+    <header>
+      <h1>HTML <span class="arrow">&rarr;</span> Figma</h1>
+      <p class="subtitle">Paste a live URL, get an editable Figma layer tree. Runs entirely on your machine.</p>
+    </header>
+
+    <form id="extract-form">
+      <label for="url">Page URL</label>
+      <input id="url" name="url" type="text" placeholder="https://example.com" required autofocus />
+
+      <details id="advanced">
+        <summary>Advanced options</summary>
+        <div class="grid">
+          <div>
+            <label for="width">Viewport width</label>
+            <input id="width" name="width" type="number" value="1440" min="200" />
+          </div>
+          <div>
+            <label for="height">Viewport height</label>
+            <input id="height" name="height" type="number" value="900" min="200" />
+          </div>
+          <div>
+            <label for="wait">Extra wait (ms)</label>
+            <input id="wait" name="wait" type="number" value="500" min="0" />
+          </div>
+          <div>
+            <label for="selector">Root selector</label>
+            <input id="selector" name="selector" type="text" value="body" />
+          </div>
+        </div>
+      </details>
+
+      <button id="submit-btn" type="submit">
+        <span class="btn-label">Extract layers</span>
+        <span class="spinner" hidden></span>
+      </button>
+    </form>
+
+    <section id="result" hidden>
+      <div id="result-success" hidden>
+        <p class="success-line">
+          <strong id="result-count"></strong> layer(s) extracted &middot;
+          <span id="result-size"></span>
+        </p>
+        <button id="download-btn" type="button">Download layers.json</button>
+        <ol class="next-steps">
+          <li>Open <strong>Figma Desktop</strong></li>
+          <li><code>Plugins → Development → Import plugin from manifest…</code> → pick <code>figma-plugin/manifest.json</code></li>
+          <li>Run the plugin, drop the downloaded <code>layers.json</code> in, click <em>Import into Figma</em></li>
+        </ol>
+      </div>
+      <div id="result-error" hidden></div>
+    </section>
+
+    <details id="log-details" hidden>
+      <summary>Extraction log</summary>
+      <pre id="log"></pre>
+    </details>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

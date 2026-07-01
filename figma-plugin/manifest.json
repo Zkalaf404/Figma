@@ -1,0 +1,12 @@
+{
+  "name": "HTML to Figma (Open Source Importer)",
+  "id": "local.html-to-figma-importer",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "Fetches image assets (backgrounds, <img> sources) captured from the source webpage so they can be embedded as native Figma image fills."
+  }
+}
